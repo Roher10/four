@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#2A2622" />
+<title>Four Seasons</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Four Seasons" />
+<style>
+  :root{
+    --ivory:#F6F2EA; --paper:#FBF9F4; --ink:#2A2622; --slate:#5A5249;
+    --champ:#B6986A; --champ-lt:#D8C29A; --line:#E4DCCE; --green:#6E7B5A;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    background:var(--ivory); color:var(--ink);
+    font-family:Georgia,"Times New Roman",serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex; flex-direction:column;
+    max-width:480px; margin:0 auto; min-height:100vh;
+    min-height:100dvh;
+  }
+  .sans{font-family:Helvetica,Arial,sans-serif}
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit}
+
+  /* layout */
+  .content{flex:1; overflow-y:auto; padding:env(safe-area-inset-top) 0 0}
+  .page{padding:8px 24px 28px}
+
+  /* shared */
+  .eyebrow{font-family:Helvetica,Arial,sans-serif;font-size:10px;letter-spacing:.28em;text-transform:uppercase;color:var(--champ)}
+  h1{font-weight:400;line-height:1.12}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:2px;padding:20px}
+  .label{font-family:Helvetica,Arial,sans-serif;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--slate);margin-bottom:7px;display:block}
+  .field{width:100%;padding:12px 14px;background:var(--ivory);border:1px solid var(--line);border-radius:2px;font-family:Helvetica,Arial,sans-serif;font-size:14px;color:var(--ink)}
+  .field:focus{outline:none;border-color:var(--champ)}
+  .btn{width:100%;padding:15px;background:var(--ink);color:var(--paper);border:none;border-radius:2px;font-family:Helvetica,Arial,sans-serif;font-size:13px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:opacity .2s;display:block;text-align:center}
+  .btn:hover{opacity:.88}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn-ghost{background:transparent;color:var(--ink);border:1px solid var(--champ)}
+  .pill{padding:9px 0;font-size:11.5px;letter-spacing:.05em;border:1px solid var(--line);background:transparent;color:var(--slate);border-radius:2px;cursor:pointer;transition:all .2s;font-family:Helvetica,Arial,sans-serif}
+  .pill.on{border-color:var(--champ);background:var(--champ);color:var(--paper)}
+
+  /* hero video */
+  .hero{position:relative;width:100%;aspect-ratio:4/5;border-radius:3px;overflow:hidden;background:var(--ink)}
+  .hero-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+  /* shown only if the video fails / is absent */
+  .hero-fallback{position:absolute;inset:0;z-index:0;background:
+    radial-gradient(120% 80% at 50% 0%, #4a443c 0%, #2A2622 55%, #1c1916 100%)}
+  .hero-overlay{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:flex-end;
+    padding:22px;background:linear-gradient(to top, rgba(20,18,16,.72) 0%, rgba(20,18,16,.15) 45%, rgba(20,18,16,0) 70%)}
+
+  /* tab bar */
+  .tabbar{display:flex;border-top:1px solid var(--line);background:var(--paper);padding:8px 4px calc(14px + env(safe-area-inset-bottom))}
+  .tab{flex:1;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0;font-family:Helvetica,Arial,sans-serif;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--slate)}
+  .tab.on{color:var(--champ)}
+  .tab svg{width:22px;height:22px}
+
+  /* install banner */
+  .install{display:none;align-items:center;gap:12px;background:var(--ink);color:var(--paper);padding:12px 16px;margin:12px 24px 0;border-radius:2px}
+  .install.show{display:flex}
+  .install .sans{flex:1;font-size:12.5px;line-height:1.4}
+  .install button{background:var(--champ);color:var(--paper);border:none;padding:8px 14px;border-radius:2px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+  .install .x{background:none;color:var(--paper);opacity:.6;padding:4px 8px}
+
+  .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:12px 22px;border-radius:2px;font-size:13px;font-family:Helvetica,Arial,sans-serif;letter-spacing:.04em;box-shadow:0 8px 30px rgba(0,0,0,.18);z-index:60}
+
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+  <div class="install" id="install">
+    <span class="sans">Add Four Seasons to your home screen.</span>
+    <button id="installBtn">Install</button>
+    <button class="x" id="installX" aria-label="Dismiss">✕</button>
+  </div>
+
+  <div class="content" id="view"></div>
+
+  <nav class="tabbar" id="tabbar"></nav>
+
+<script>
+/* ───────────── data ───────────── */
+// The digital key is issued for a specific stay/property:
+const KEY_RESORT = { name:"Four Seasons Hotel London at Park Lane", city:"Park Lane, London", address:"Hamilton Place, Park Lane, London W1J 7DR" };
+const ROOMS = [
+  { id:"deluxe", name:"Deluxe Room", desc:"City or courtyard view, 50 m²", rate:1450 },
+  { id:"park", name:"Deluxe Park Suite", desc:"Eiffel Tower view, 75 m²", rate:3200 },
+  { id:"penthouse", name:"Penthouse Suite", desc:"Private terrace, 245 m²", rate:24000 },
+];
+const VENUES = [
+  { name:"Le Cinq", desc:"Three Michelin stars · French haute cuisine", hours:"7:00–10:00 PM" },
+  { name:"L'Orangerie", desc:"One Michelin star · Seasonal tasting", hours:"12:30–2:00 PM" },
+  { name:"Le George", desc:"Mediterranean · À la carte", hours:"12:00–10:30 PM" },
+  { name:"La Galerie", desc:"Afternoon tea & champagne", hours:"3:00–6:00 PM" },
+];
+const TREATMENTS = [
+  { name:"Signature Massage", desc:"90 min · Full-body restoration", price:320 },
+  { name:"Caviar Facial", desc:"60 min · La Prairie ritual", price:410 },
+  { name:"Hammam & Gommage", desc:"75 min · Traditional cleanse", price:280 },
+  { name:"Couple's Suite", desc:"120 min · Private spa suite", price:760 },
+];
+
+/* ───────────── state (persisted) ───────────── */
+const store = {
+  get booking(){ try{return JSON.parse(localStorage.getItem("fs_booking"))}catch{return null} },
+  set booking(v){ v ? localStorage.setItem("fs_booking",JSON.stringify(v)) : localStorage.removeItem("fs_booking"); },
+  draft: { checkIn:"", checkOut:"", guests:2, roomId:"park" },
+};
+
+// Demo seed: guest is already checked in at the London resort, so the digital
+// key is active on launch. The booking flow overwrites this if used.
+(function seedStay(){
+  if(localStorage.getItem("fs_booking") || localStorage.getItem("fs_seeded")) return;
+  const today=new Date(), out=new Date(today.getTime()+3*864e5);
+  const f=d=>d.toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+  localStorage.setItem("fs_booking", JSON.stringify({
+    roomId:"park", room:"507", guests:2, nights:3, total:9600,
+    checkIn:f(today), checkOut:f(out), ref:"FS-LON-507", checkedIn:true
+  }));
+  localStorage.setItem("fs_seeded","1");
+})();
+
+/* ───────────── helpers ───────────── */
+const $ = (h)=>{ const t=document.createElement("template"); t.innerHTML=h.trim(); return t.content.firstChild; };
+const view = document.getElementById("view");
+const esc = (s)=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nights=(a,b)=>{ if(!a||!b)return 0; const d=(new Date(b)-new Date(a))/864e5; return d>0?d:0; };
+const fmt=(s)=> s? new Date(s+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"}) : "";
+let toastT;
+function toast(msg){
+  document.querySelectorAll(".toast").forEach(t=>t.remove());
+  const el=$(`<div class="toast">${esc(msg)}</div>`); document.body.appendChild(el);
+  clearTimeout(toastT); toastT=setTimeout(()=>el.remove(),2200);
+}
+
+/* ───────────── routing ───────────── */
+const routes = {};
+function route(name, fn){ routes[name]=fn; }
+function go(name){ location.hash = "#/"+name; }
+function render(){
+  const name = (location.hash.replace(/^#\//,"")||"home");
+  const fn = routes[name] || routes.home;
+  view.scrollTop = 0;
+  view.innerHTML = "";
+  view.appendChild(fn());
+  paintTabs(name);
+}
+window.addEventListener("hashchange", render);
+
+/* ───────────── tab bar ───────────── */
+const TABS = [
+  { r:"home", label:"Stay", icon:"M3 11l9-8 9 8M5 9v11h14V9" },
+  { r:"book", label:"Book", icon:"M8 2v3M16 2v3M3 9h18M5 5h14v15H5z" },
+  { r:"key", label:"Key", icon:"M7 11V7a5 5 0 0110 0v4M5 11h14v9H5z" },
+  { r:"dining", label:"Dining", icon:"M5 3v8M9 3v8M5 7h4M14 3c-1 4 0 6 2 6v9M16 3v6" },
+  { r:"concierge", label:"Concierge", icon:"M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" },
+];
+const tabbar = document.getElementById("tabbar");
+function paintTabs(active){
+  tabbar.innerHTML="";
+  TABS.forEach(t=>{
+    const on = active===t.r || (t.r==="home" && active==="home");
+    const b=$(`<button class="tab${on?" on":""}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="${t.icon}"/></svg>
+      ${t.label}</button>`);
+    b.onclick=()=>go(t.r);
+    tabbar.appendChild(b);
+  });
+}
+
+const crest = `<svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden>
+  <circle cx="20" cy="20" r="19" stroke="var(--champ)" stroke-width="0.75"/>
+  ${[0,1,2,3].map(i=>`<path d="M20 8 C 22 14, 26 18, 20 20 C 14 18, 18 14, 20 8 Z" fill="var(--champ)" opacity="0.85" transform="rotate(${i*90} 20 20)"/>`).join("")}
+</svg>`;
+
+/* ───────────── HOME ───────────── */
+route("home", ()=>{
+  const b = store.booking;
+  const room = b ? ROOMS.find(r=>r.id===b.roomId) : null;
+  const el = $(`<div class="page" style="padding-top:0">
+    <div style="display:flex;align-items:center;gap:12px;padding:16px 0 18px">
+      ${crest}
+      <div><div class="eyebrow">Four Seasons</div>
+      <div style="font-size:13px;color:var(--slate);margin-top:3px">Hotels & Resorts</div></div>
+    </div>
+
+    <div class="hero">
+      <video class="hero-vid" autoplay muted loop playsinline poster="hero-poster.jpg">
+        <source src="hero.mp4" type="video/mp4">
+      </video>
+      <div class="hero-fallback"></div>
+      <div class="hero-overlay">
+        <div class="eyebrow" style="color:var(--paper);opacity:.85;margin-bottom:8px">A world of destinations</div>
+        <h1 style="font-size:34px;color:var(--paper)">Where to<br>next?</h1>
+      </div>
+    </div>
+    <p style="font-size:14px;color:var(--slate);margin:16px 0 28px">Choose a destination and reserve your stay.</p>
+    ${ b ? `
+      <div class="card" style="margin-bottom:22px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <div class="eyebrow">${b.checkedIn ? "Currently Staying" : "Your Reservation"}</div>
+          ${b.checkedIn ? `<div class="sans" style="display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--green)"><span style="width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block"></span>Checked in</div>` : ""}
+        </div>
+        ${b.checkedIn ? `<div style="font-size:14px;color:var(--ink);margin-bottom:12px">${esc(KEY_RESORT.name)}</div>` : ""}
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <div><div style="font-size:26px;line-height:1">Room ${b.room}</div>
+          <div style="font-size:14px;color:var(--slate);margin-top:6px">${esc(room.name)}</div></div>
+          <div class="sans" style="text-align:right">
+            <div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--champ)">Nights</div>
+            <div style="font-size:16px;margin-top:3px">${b.nights}</div></div>
+        </div>
+        <div style="height:1px;background:var(--line);margin:16px 0 14px"></div>
+        <div class="sans" style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--slate)">
+          <span>${b.checkIn} → ${b.checkOut}</span><span>${b.guests} guests</span></div>
+        <button class="btn" style="margin-top:18px" data-go="key">Open digital key</button>
+      </div>` : `
+      <div class="card" style="margin-bottom:22px;text-align:center">
+        <div class="eyebrow" style="margin-bottom:12px">No active stay</div>
+        <p style="font-size:14px;color:var(--slate);margin-bottom:18px;line-height:1.5">Reserve a room to unlock your digital key and in-stay services.</p>
+        <button class="btn" data-go="book">Begin a reservation</button>
+      </div>`}
+    <div class="eyebrow" style="margin:8px 0 14px">Explore</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      ${[["dining","Dining","Le Cinq · L'Orangerie"],["spa","Spa","Treatments & wellness"],["concierge","Concierge","Requests, anytime"],["account","Account","Profile & loyalty"]]
+        .map(([r,t,d])=>`<button class="card" data-go="${r}" style="cursor:pointer;text-align:left;padding:16px">
+          <div style="font-size:17px">${t}</div>
+          <div class="sans" style="font-size:11.5px;color:var(--slate);margin-top:5px">${esc(d)}</div></button>`).join("")}
+    </div>
+  </div>`);
+  el.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+  return el;
+});
+
+/* ───────────── BOOK ───────────── */
+route("book", ()=>{
+  const d = store.draft;
+  const el = $(`<div class="page">
+    <div style="padding:20px 0 22px"><div class="eyebrow" style="margin-bottom:8px">Reservation</div>
+      <h1 style="font-size:30px">Plan your stay</h1>
+      <p style="font-size:14px;color:var(--slate);margin-top:8px">Select dates, guests and your room.</p></div>
+    <div style="display:flex;gap:10px;margin-bottom:18px">
+      <div style="flex:1"><label class="label">Check-in</label><input id="ci" type="date" class="field" value="${d.checkIn}"></div>
+      <div style="flex:1"><label class="label">Check-out</label><input id="co" type="date" class="field" value="${d.checkOut}"></div>
+    </div>
+    <div style="margin-bottom:24px"><label class="label">Guests</label>
+      <div style="display:flex;align-items:center;gap:16px">
+        <button class="btn btn-ghost" id="gm" style="width:46px;padding:12px">–</button>
+        <span id="gv" style="font-size:22px;min-width:28px;text-align:center">${d.guests}</span>
+        <button class="btn btn-ghost" id="gp" style="width:46px;padding:12px">+</button></div></div>
+    <label class="label">Room type</label>
+    <div id="rooms" style="display:flex;flex-direction:column;gap:10px;margin-bottom:24px">
+      ${ROOMS.map(r=>`<button class="card room" data-id="${r.id}" style="text-align:left;cursor:pointer;padding:16px;${d.roomId===r.id?"border-color:var(--champ);border-width:2px":""}">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <div style="font-size:17px">${esc(r.name)}</div>
+          <div class="sans" style="font-size:13px;color:var(--champ)">€${r.rate.toLocaleString()}<span style="color:var(--slate)">/night</span></div></div>
+        <div class="sans" style="font-size:12px;color:var(--slate);margin-top:5px">${esc(r.desc)}</div></button>`).join("")}
+    </div>
+    <div id="summary" class="sans" style="display:none;justify-content:space-between;padding:0 2px 16px;font-size:14px"></div>
+    <button class="btn" id="confirm" disabled>Review & confirm</button>
+  </div>`);
+
+  const ci=el.querySelector("#ci"), co=el.querySelector("#co"), gv=el.querySelector("#gv");
+  const summary=el.querySelector("#summary"), confirm=el.querySelector("#confirm");
+  function refresh(){
+    const n=nights(d.checkIn,d.checkOut), room=ROOMS.find(r=>r.id===d.roomId), total=n*room.rate;
+    if(n>0){ summary.style.display="flex";
+      summary.innerHTML=`<span style="color:var(--slate)">${n} ${n===1?"night":"nights"} · ${esc(room.name)}</span><span>€${total.toLocaleString()}</span>`; }
+    else summary.style.display="none";
+    confirm.disabled=!(n>0 && d.guests>0);
+  }
+  ci.onchange=e=>{d.checkIn=e.target.value;refresh()};
+  co.onchange=e=>{d.checkOut=e.target.value;refresh()};
+  el.querySelector("#gm").onclick=()=>{d.guests=Math.max(1,d.guests-1);gv.textContent=d.guests;refresh()};
+  el.querySelector("#gp").onclick=()=>{d.guests=Math.min(6,d.guests+1);gv.textContent=d.guests;refresh()};
+  el.querySelectorAll(".room").forEach(b=>b.onclick=()=>{
+    d.roomId=b.dataset.id;
+    el.querySelectorAll(".room").forEach(x=>{x.style.borderColor="var(--line)";x.style.borderWidth="1px"});
+    b.style.borderColor="var(--champ)";b.style.borderWidth="2px"; refresh();
+  });
+  confirm.onclick=()=>{
+    const n=nights(d.checkIn,d.checkOut), room=ROOMS.find(r=>r.id===d.roomId);
+    store.booking={ roomId:d.roomId, room:"412", guests:d.guests, nights:n, total:n*room.rate,
+      checkIn:fmt(d.checkIn), checkOut:fmt(d.checkOut), ref:"FS-"+Math.random().toString(36).slice(2,8).toUpperCase() };
+    go("confirmation");
+  };
+  refresh();
+  return el;
+});
+
+/* ───────────── CONFIRMATION ───────────── */
+route("confirmation", ()=>{
+  const b=store.booking;
+  if(!b){ const e=$(`<div class="page" style="text-align:center;padding-top:80px">
+    <p style="font-size:15px;color:var(--slate);margin-bottom:20px">No reservation to confirm.</p>
+    <button class="btn" data-go="book" style="display:inline-block;padding:15px 30px">Start a booking</button></div>`);
+    e.querySelector("[data-go]").onclick=()=>go("book"); return e; }
+  const room=ROOMS.find(r=>r.id===b.roomId);
+  const rows=[["Room",`${room.name} · No. ${b.room}`],["Check-in",b.checkIn],["Check-out",b.checkOut],["Guests",String(b.guests)],["Nights",String(b.nights)]];
+  const el=$(`<div class="page" style="padding-top:28px">
+    <div style="text-align:center;margin-bottom:30px">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" style="margin-bottom:16px">
+        <circle cx="12" cy="12" r="11" stroke="var(--green)" stroke-width="1"/>
+        <path d="M7 12.5l3.2 3.2L17 9" stroke="var(--green)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="eyebrow" style="margin-bottom:8px">Confirmed</div>
+      <h1 style="font-size:27px">Your stay is reserved</h1>
+      <p class="sans" style="font-size:12.5px;color:var(--slate);margin-top:10px;letter-spacing:.1em">REF ${b.ref}</p></div>
+    <div class="card" style="margin-bottom:18px">
+      ${rows.map((r,i)=>`<div style="display:flex;justify-content:space-between;padding:11px 0;${i?'border-top:1px solid var(--line)':''}">
+        <span class="sans" style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--slate)">${r[0]}</span>
+        <span style="font-size:14.5px">${esc(r[1])}</span></div>`).join("")}
+      <div style="display:flex;justify-content:space-between;padding:14px 0 2px;border-top:1px solid var(--champ-lt);margin-top:6px">
+        <span class="sans" style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--champ)">Total</span>
+        <span style="font-size:18px">€${b.total.toLocaleString()}</span></div></div>
+    <p class="sans" style="font-size:12px;color:var(--slate);text-align:center;line-height:1.5;margin-bottom:20px">A confirmation has been sent to your email. Your digital key activates at check-in.</p>
+    <button class="btn" data-go="key" style="margin-bottom:10px">Open digital key</button>
+    <button class="btn btn-ghost" data-go="home">Back to stay</button></div>`);
+  el.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+  return el;
+});
+
+/* ───────────── KEY ───────────── */
+route("key", ()=>{
+  const b=store.booking;
+  if(!b){ const e=$(`<div class="page" style="text-align:center;padding-top:80px">
+    <div class="eyebrow" style="margin-bottom:12px">Key inactive</div>
+    <p style="font-size:15px;color:var(--slate);margin-bottom:22px;line-height:1.5">Your digital key appears once you have a reservation.</p>
+    <button class="btn" data-go="book" style="display:inline-block;padding:15px 30px">Reserve a room</button></div>`);
+    e.querySelector("[data-go]").onclick=()=>go("book"); return e; }
+  const room=ROOMS.find(r=>r.id===b.roomId);
+  const ring=2*Math.PI*86;
+  const el=$(`<div class="page" style="display:flex;flex-direction:column;align-items:center">
+    <div style="width:100%;text-align:center;padding:20px 0 14px">
+      <div class="eyebrow" style="margin-bottom:8px">Digital Key</div>
+      <h1 style="font-size:28px">Room ${b.room}</h1>
+      <p style="font-size:13.5px;color:var(--slate);margin-top:5px">${esc(room.name)}</p>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line);width:80%;margin-left:auto;margin-right:auto">
+        <div style="font-size:15px;color:var(--ink)">${esc(KEY_RESORT.name)}</div>
+        <div class="sans" style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--champ);margin-top:5px">${esc(KEY_RESORT.city)}</div></div></div>
+    <div class="sans" id="doors" style="display:flex;gap:8px;width:100%;margin:10px 0 22px">
+      ${["Room","Spa","Lounge","Garage"].map((d,i)=>`<button class="pill${i===0?" on":""}" data-door="${d}" style="flex:1">${d}</button>`).join("")}</div>
+    <div id="dial" style="position:relative;width:220px;height:220px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent">
+      <svg width="220" height="220" viewBox="0 0 220 220" style="transform:rotate(-90deg)">
+        <circle cx="110" cy="110" r="86" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+        <circle id="prog" cx="110" cy="110" r="86" fill="none" stroke="var(--champ)" stroke-width="2.5"
+          stroke-dasharray="${ring}" stroke-dashoffset="${ring}" stroke-linecap="round"/></svg>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <svg id="lock" width="34" height="34" viewBox="0 0 24 24" fill="none" style="margin-bottom:10px">
+          <path d="M7 11V7a5 5 0 0110 0v4M5 11h14v9H5z" stroke="var(--ink)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div id="kstate" class="sans" style="font-size:16px;letter-spacing:.04em">Hold to unlock</div>
+        <div id="kdoor" class="sans" style="font-size:11.5px;color:var(--slate);margin-top:4px">Room</div></div></div>
+    <div class="sans" style="margin-top:24px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--slate)">Key ${b.ref}</div>
+    <div class="sans" style="margin-top:8px;font-size:11px;color:var(--green);letter-spacing:.08em">● Active · valid through ${b.checkOut}</div>
+    <p class="sans" style="font-size:11.5px;color:var(--slate);margin-top:12px;text-align:center;max-width:260px;line-height:1.5">Hold your phone near the reader and press to unlock.</p>
+  </div>`);
+
+  let door="Room", unlocked=false, holding=false, timer=null, releaseT=null;
+  const prog=el.querySelector("#prog"), lock=el.querySelector("#lock"),
+        kstate=el.querySelector("#kstate"), kdoor=el.querySelector("#kdoor"), dial=el.querySelector("#dial");
+
+  // ── Haptics (Android) + synthesized success chime (works on iOS) ──
+  let actx=null;
+  function audio(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); }catch{} } 
+    if(actx && actx.state==="suspended") actx.resume(); return actx; }
+  function haptic(p){ if(navigator.vibrate) try{navigator.vibrate(p)}catch{} }
+  function tone(freq, start, dur, peak){
+    const a=audio(); if(!a) return;
+    const o=a.createOscillator(), g=a.createGain(), t=a.currentTime+start;
+    o.type="sine"; o.frequency.value=freq;
+    o.connect(g); g.connect(a.destination);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.start(t); o.stop(t+dur+0.02);
+  }
+  // Rising two-note confirmation in the spirit of a payment "complete" cue.
+  function successChime(){ tone(784,0,0.18,0.18); tone(1175,0.12,0.26,0.16); }
+  // iOS needs the AudioContext unlocked inside a user gesture; prime on first touch.
+  dial.addEventListener("pointerdown",()=>audio(),{once:true});
+
+  el.querySelectorAll("[data-door]").forEach(btn=>btn.onclick=()=>{
+    if(holding||unlocked)return; door=btn.dataset.door; kdoor.textContent=door;
+    el.querySelectorAll("[data-door]").forEach(x=>x.classList.remove("on")); btn.classList.add("on");
+  });
+  const open="M7 11V8a5 5 0 019.9-1M5 11h14v9H5z", shut="M7 11V7a5 5 0 0110 0v4M5 11h14v9H5z";
+  function start(){
+    if(unlocked)return; holding=true; const t0=Date.now();
+    audio(); haptic(12); // light tick as the press begins
+    prog.style.transition="none";
+    timer=setInterval(()=>{
+      const p=Math.min(1,(Date.now()-t0)/1100); prog.setAttribute("stroke-dashoffset", ring*(1-p));
+      kstate.textContent="Hold…";
+      if(p>=1){ clearInterval(timer); unlocked=true; holding=false;
+        prog.setAttribute("stroke","var(--green)"); lock.innerHTML=`<path d="${open}" stroke="var(--green)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`;
+        kstate.textContent="Unlocked"; kstate.style.color="var(--green)"; toast(door+" unlocked");
+        successChime(); haptic([40,60,90]); // completion: chime everywhere, buzz on Android
+        clearTimeout(releaseT); releaseT=setTimeout(reset,4500);
+      }
+    },16);
+  }
+  function reset(){ unlocked=false; prog.style.transition="stroke-dashoffset .4s,stroke .4s";
+    prog.setAttribute("stroke","var(--champ)"); prog.setAttribute("stroke-dashoffset",ring);
+    lock.innerHTML=`<path d="${shut}" stroke="var(--ink)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`;
+    kstate.textContent="Hold to unlock"; kstate.style.color="var(--ink)"; }
+  function end(){ if(unlocked)return; clearInterval(timer); holding=false;
+    prog.style.transition="stroke-dashoffset .4s"; prog.setAttribute("stroke-dashoffset",ring); kstate.textContent="Hold to unlock"; }
+  dial.addEventListener("mousedown",start); dial.addEventListener("mouseup",end); dial.addEventListener("mouseleave",end);
+  dial.addEventListener("touchstart",e=>{e.preventDefault();start()},{passive:false}); dial.addEventListener("touchend",end);
+  return el;
+});
+
+/* ───────────── DINING ───────────── */
+route("dining", ()=>{
+  const TIMES=["6:30 PM","7:00 PM","7:30 PM","8:00 PM","8:30 PM","9:00 PM"];
+  let venue=null,time=null,party=2,booked=null;
+  const wrap=$(`<div></div>`);
+  function paint(){
+    if(booked){
+      wrap.innerHTML=`<div class="page" style="text-align:center;padding-top:60px">
+        <div class="eyebrow" style="margin-bottom:10px">Table reserved</div>
+        <h1 style="font-size:26px;margin-bottom:8px">${esc(booked.venue)}</h1>
+        <p class="sans" style="font-size:14px;color:var(--slate);margin-bottom:26px">${booked.time} · ${booked.party} guests</p>
+        <button class="btn btn-ghost" id="again">Reserve another table</button></div>`;
+      wrap.querySelector("#again").onclick=()=>{booked=null;venue=null;time=null;paint()}; return;
+    }
+    wrap.innerHTML=`<div class="page">
+      <div style="padding:20px 0 22px"><div class="eyebrow" style="margin-bottom:8px">Dining</div>
+        <h1 style="font-size:30px">Reserve a table</h1>
+        <p style="font-size:14px;color:var(--slate);margin-top:8px">Four restaurants and salons on property.</p></div>
+      <div id="v" style="display:flex;flex-direction:column;gap:10px;margin-bottom:22px">
+        ${VENUES.map(v=>`<button class="card vn" data-v="${esc(v.name)}" style="text-align:left;cursor:pointer;padding:16px;${venue===v.name?'border-color:var(--champ);border-width:2px':''}">
+          <div style="font-size:17px">${esc(v.name)}</div>
+          <div class="sans" style="font-size:12px;color:var(--slate);margin-top:5px">${esc(v.desc)}</div>
+          <div class="sans" style="font-size:11px;color:var(--champ);margin-top:6px;letter-spacing:.08em">${esc(v.hours)}</div></button>`).join("")}</div>
+      ${venue?`<label class="label">Party size</label>
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px">
+          <button class="btn btn-ghost" id="pm" style="width:46px;padding:12px">–</button>
+          <span style="font-size:22px;min-width:28px;text-align:center">${party}</span>
+          <button class="btn btn-ghost" id="pp" style="width:46px;padding:12px">+</button></div>
+        <label class="label">Time</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:24px">
+          ${TIMES.map(t=>`<button class="pill tm${time===t?' on':''}" data-t="${t}">${t}</button>`).join("")}</div>
+        <button class="btn" id="confirm" ${time?'':'disabled'}>Confirm table</button>`:''}
+    </div>`;
+    wrap.querySelectorAll(".vn").forEach(b=>b.onclick=()=>{venue=b.dataset.v;time=null;paint()});
+    if(venue){
+      wrap.querySelector("#pm").onclick=()=>{party=Math.max(1,party-1);paint()};
+      wrap.querySelector("#pp").onclick=()=>{party=Math.min(12,party+1);paint()};
+      wrap.querySelectorAll(".tm").forEach(b=>b.onclick=()=>{time=b.dataset.t;paint()});
+      wrap.querySelector("#confirm").onclick=()=>{ if(time){booked={venue,time,party};paint()} };
+    }
+  }
+  paint(); return wrap;
+});
+
+/* ───────────── SPA ───────────── */
+route("spa", ()=>{
+  const SLOTS=["10:00","11:30","1:00","2:30","4:00","5:30"];
+  let pick=null,slot=null,done=null;
+  const wrap=$(`<div></div>`);
+  function paint(){
+    if(done){
+      wrap.innerHTML=`<div class="page" style="text-align:center;padding-top:60px">
+        <div class="eyebrow" style="margin-bottom:10px">Appointment booked</div>
+        <h1 style="font-size:25px;margin-bottom:8px">${esc(done.name)}</h1>
+        <p class="sans" style="font-size:14px;color:var(--slate);margin-bottom:26px">Today · ${done.slot}</p>
+        <button class="btn btn-ghost" id="again">Book another treatment</button></div>`;
+      wrap.querySelector("#again").onclick=()=>{done=null;pick=null;slot=null;paint()}; return;
+    }
+    wrap.innerHTML=`<div class="page">
+      <div style="padding:20px 0 22px"><div class="eyebrow" style="margin-bottom:8px">Spa & Wellness</div>
+        <h1 style="font-size:30px">The Spa</h1>
+        <p style="font-size:14px;color:var(--slate);margin-top:8px">Treatments by appointment, daily.</p></div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:22px">
+        ${TREATMENTS.map(t=>`<button class="card tr" data-n="${esc(t.name)}" style="text-align:left;cursor:pointer;padding:16px;${pick&&pick.name===t.name?'border-color:var(--champ);border-width:2px':''}">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <div style="font-size:16.5px">${esc(t.name)}</div><div class="sans" style="font-size:13px;color:var(--champ)">€${t.price}</div></div>
+          <div class="sans" style="font-size:12px;color:var(--slate);margin-top:5px">${esc(t.desc)}</div></button>`).join("")}</div>
+      ${pick?`<label class="label">Available today</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:24px">
+          ${SLOTS.map(s=>`<button class="pill sl${slot===s?' on':''}" data-s="${s}">${s}</button>`).join("")}</div>
+        <button class="btn" id="confirm" ${slot?'':'disabled'}>Confirm appointment</button>`:''}
+    </div>`;
+    wrap.querySelectorAll(".tr").forEach(b=>b.onclick=()=>{pick=TREATMENTS.find(t=>t.name===b.dataset.n);slot=null;paint()});
+    if(pick){
+      wrap.querySelectorAll(".sl").forEach(b=>b.onclick=()=>{slot=b.dataset.s;paint()});
+      wrap.querySelector("#confirm").onclick=()=>{ if(slot){done={name:pick.name,slot};paint()} };
+    }
+  }
+  paint(); return wrap;
+});
+
+/* ───────────── CONCIERGE ───────────── */
+route("concierge", ()=>{
+  const QUICK=["Late check-out","Restaurant booking","Airport transfer","Extra towels","Theatre tickets"];
+  const REPLIES={
+    default:"Of course. I'll arrange that for you right away and confirm shortly.",
+    "Late check-out":"I've requested a 2:00 PM check-out for Room 412. Confirmed — no charge.",
+    "Airport transfer":"A car can collect you at the lobby. What time is your departure?",
+    "Theatre tickets":"I'd be delighted. Which performance, and for how many guests?",
+  };
+  let msgs=[{from:"c",text:"Good evening. How may I assist you during your stay?"}];
+  const el=$(`<div class="page" style="display:flex;flex-direction:column;height:100%;padding-bottom:8px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:18px 0 14px">
+      <div><div class="eyebrow" style="margin-bottom:6px">Concierge</div>
+      <h1 style="font-size:24px">At your service</h1></div>
+      <button id="voice" class="sans" aria-label="Toggle voice" style="display:flex;align-items:center;gap:5px;background:transparent;border:1px solid var(--champ);color:var(--champ);border-radius:20px;padding:6px 12px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;margin-top:4px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M19 5a9 9 0 010 14"/></svg>
+        <span id="voiceLabel">Voice on</span></button>
+    </div>
+    <div id="log" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:8px"></div>
+    <div style="display:flex;gap:6px;overflow-x:auto;padding:10px 0">
+      ${QUICK.map(q=>`<button class="qk sans" data-q="${esc(q)}" style="flex-shrink:0;padding:7px 12px;font-size:11.5px;border:1px solid var(--champ);background:transparent;color:var(--champ);border-radius:20px;cursor:pointer">${esc(q)}</button>`).join("")}</div>
+    <div style="display:flex;gap:8px">
+      <input id="inp" class="field" placeholder="Type a request…">
+      <button class="btn" id="send" style="width:auto;padding:0 20px">Send</button></div>
+  </div>`);
+  const log=el.querySelector("#log"), inp=el.querySelector("#inp");
+
+  // ── Calm female voice for concierge replies ──
+  let voiceOn=true, chosenVoice=null;
+  const synth=window.speechSynthesis;
+  function pickVoice(){
+    if(!synth) return;
+    const vs=synth.getVoices();
+    // Prefer known calm female voices, then any English female, then any English.
+    const byName=n=>vs.find(v=>v.name.toLowerCase().includes(n));
+    chosenVoice =
+      byName("samantha") || byName("serena") || byName("karen") || byName("moira") ||
+      byName("google uk english female") || byName("fiona") || byName("victoria") ||
+      vs.find(v=>/female/i.test(v.name) && /en/i.test(v.lang)) ||
+      vs.find(v=>/^en/i.test(v.lang)) || vs[0] || null;
+  }
+  if(synth){ pickVoice(); synth.onvoiceschanged=pickVoice; }
+  function speak(text){
+    if(!voiceOn || !synth) return;
+    synth.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    if(chosenVoice) u.voice=chosenVoice;
+    u.rate=0.92;   // unhurried
+    u.pitch=1.05;  // soft, feminine
+    u.volume=1;
+    synth.speak(u);
+  }
+  const voiceBtn=el.querySelector("#voice"), voiceLabel=el.querySelector("#voiceLabel");
+  voiceBtn.onclick=()=>{
+    voiceOn=!voiceOn;
+    voiceLabel.textContent=voiceOn?"Voice on":"Voice off";
+    voiceBtn.style.opacity=voiceOn?"1":"0.5";
+    if(!voiceOn && synth) synth.cancel();
+  };
+
+  function paint(){
+    log.innerHTML=msgs.map(m=>`<div class="sans" style="align-self:${m.from==='g'?'flex-end':'flex-start'};max-width:80%;padding:11px 14px;border-radius:2px;font-size:13.5px;line-height:1.45;background:${m.from==='g'?'var(--ink)':'var(--paper)'};color:${m.from==='g'?'var(--paper)':'var(--ink)'};${m.from==='g'?'':'border:1px solid var(--line)'}">${esc(m.text)}</div>`).join("");
+    log.scrollTop=log.scrollHeight;
+  }
+  function send(text){
+    const t=(text??inp.value).trim(); if(!t)return; inp.value="";
+    msgs.push({from:"g",text:t}); paint();
+    setTimeout(()=>{ const reply=REPLIES[t]||REPLIES.default; msgs.push({from:"c",text:reply}); paint(); speak(reply); },700);
+  }
+  el.querySelectorAll(".qk").forEach(b=>b.onclick=()=>send(b.dataset.q));
+  el.querySelector("#send").onclick=()=>send();
+  inp.addEventListener("keydown",e=>{ if(e.key==="Enter")send(); });
+  paint();
+
+  // Speak the opening greeting as soon as the tab opens. Browsers may block
+  // speech without a user gesture; if so, speak it on the first interaction.
+  let greeted=false;
+  const greeting=msgs[0].text;
+  function greet(){ if(greeted) return; greeted=true; speak(greeting); }
+  // Attempt immediately on mount...
+  setTimeout(greet, 350);
+  // ...and guarantee it on the first tap if the browser suppressed it.
+  el.addEventListener("pointerdown", function once(){
+    if(synth && !synth.speaking && voiceOn && !greeted){ greet(); }
+    el.removeEventListener("pointerdown", once);
+  }, {once:true});
+
+  return el;
+});
+
+/* ───────────── ACCOUNT ───────────── */
+route("account", ()=>{
+  const b=store.booking;
+  const details=[["Email","guest@fourseasons.com"],["Phone","+44 20 7000 0000"],["Preference","High floor · Still water"]];
+  return $(`<div class="page">
+    <div style="padding:20px 0 22px"><div class="eyebrow" style="margin-bottom:8px">Account</div>
+      <h1 style="font-size:30px">Your Profile</h1></div>
+    <div class="card" style="margin-bottom:18px;text-align:center">
+      <div class="eyebrow" style="margin-bottom:8px">Membership</div>
+      <div style="font-size:22px;margin-bottom:4px">Platinum Élite</div>
+      <div class="sans" style="font-size:12px;color:var(--slate);letter-spacing:.1em">No. FS-884207</div>
+      <div style="display:flex;justify-content:space-around;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
+        ${[["Nights","42"],["Points","18,650"],["Tier","Platinum"]].map(s=>`<div><div style="font-size:19px">${s[1]}</div>
+          <div class="sans" style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--slate);margin-top:3px">${s[0]}</div></div>`).join("")}</div></div>
+    <div class="card" style="margin-bottom:18px">
+      <div class="eyebrow" style="margin-bottom:12px">Details</div>
+      ${details.map((d,i)=>`<div style="display:flex;justify-content:space-between;padding:10px 0;${i?'border-top:1px solid var(--line)':''}">
+        <span class="sans" style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--slate)">${d[0]}</span>
+        <span class="sans" style="font-size:13px">${esc(d[1])}</span></div>`).join("")}</div>
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:10px">Current stay</div>
+      ${b?`<p class="sans" style="font-size:13.5px;line-height:1.5">Room ${b.room} · ${b.checkIn} → ${b.checkOut} · Ref ${b.ref}</p>`
+         :`<p class="sans" style="font-size:13.5px;color:var(--slate)">No active reservation.</p>`}</div>
+  </div>`);
+});
+
+/* ───────────── PWA install + service worker ───────────── */
+let deferredPrompt=null;
+const installBar=document.getElementById("install");
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault(); deferredPrompt=e;
+  if(!localStorage.getItem("fs_install_dismissed")) installBar.classList.add("show");
+});
+document.getElementById("installBtn").onclick=async()=>{
+  installBar.classList.remove("show");
+  if(deferredPrompt){ deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null; }
+};
+document.getElementById("installX").onclick=()=>{ installBar.classList.remove("show"); localStorage.setItem("fs_install_dismissed","1"); };
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+
+/* boot */
+if(!location.hash) location.hash="#/home";
+render();
+</script>
+</body>
+</html>
